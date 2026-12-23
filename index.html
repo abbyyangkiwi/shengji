@@ -34,7 +34,7 @@ input{width:100%;min-height:50px;border-radius:12px;border:2px solid var(--line)
 .c.bk{background:repeating-linear-gradient(45deg,#c8202f 0 4px,#e8707a 4px 8px);border:2px solid var(--card)}.c em{position:absolute;left:3px;top:36px;font:700 12px/1.3 inherit;font-style:normal;background:var(--go);color:#2a1500;border-radius:4px;padding:0 3px}
 .mini.five .c{width:26px;height:38px}.mini.five .c+.c{margin-left:-11px}.mini.five .c.gap{margin-left:3px!important}.wide5 .box{flex-basis:112px}.hole.five .c.c{width:48px;height:68px}.hole.five{gap:2px}.hole.five .c.gap{margin-left:8px!important}
 .gm h3{margin:4px 0 0}.gm .games button{background:#dfe8ea}.gm .games button.on{background:var(--go)}.games button{font-size:15px;min-height:42px}.cur{display:flex;align-items:center;gap:12px;background:var(--deep);border-radius:14px;padding:10px 14px}.cur b{flex:1;font-size:24px}
-details.more>summary{min-height:44px;display:flex;align-items:center;color:var(--soft);font-weight:600}details.more{display:grid;gap:12px}details.more .opt{margin-top:10px}
+.morebtn{display:flex;align-items:center;justify-content:space-between;width:100%}.more{display:grid;gap:16px}
 .bdt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px}.bdt svg{flex:1;min-height:0;width:100%;touch-action:manipulation}.bp{display:flex;gap:10px;align-items:center;padding:4px 14px;border-radius:12px;border:2px solid transparent}.bp.turn{border-color:var(--go)}.bp .who{font-weight:600}.bp small{color:var(--soft);font-size:13px}.bp.talk{box-shadow:0 0 0 2px #7dffb0}
 .xp{font:700 5.6px "Kaiti SC","STKaiti","Noto Serif CJK SC",serif;text-anchor:middle}.cp{font-size:9px;text-anchor:middle;stroke-width:.25;font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans","Apple Symbols",sans-serif}.rv2{font:4.5px "Kaiti SC","STKaiti","Noto Serif CJK SC",serif;text-anchor:middle;fill:#5b3a1a}
 .wft{display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto!important}.box.wf{flex:1 1 104px;max-width:128px;min-height:54px;padding:7px 4px}.box.wf.pick{border-color:#fff;background:var(--line)}.log{font-size:14px;color:var(--soft)}.log p{margin:0 0 3px}.ctr{display:flex;gap:8px;justify-content:center}.cc{min-width:86px}.cc.on{background:#fff;color:var(--deep)}
@@ -169,7 +169,7 @@ function lobby(){app.className='';
   const team=n===4&&(sj||V.kind==='gd'||V.kind==='sk'),keep=$('.lobby')?.scrollTop||0;
   const opts=sj?`<div class="opt"><span>炒底（一对起步）</span>${seg('fry',[[true,'可以炒底'],[false,'不炒底']],o.fry)}</div>
   ${n===4?`<div class="opt"><span>打无主的时候</span>${seg('ntCross',[[true,'可以过河'],[false,'不能过河']],o.ntCross)}</div>`:`<div class="opt"><span>几副牌（三副牌满120分上台）</span>${seg('decks',[[2,'两副'],[3,'三副']],o.decks[n])}</div><div class="opt"><span>庄家找几个朋友</span>${seg('friends',[[1,'1个'],[2,'2个']],o.friends[n])}</div>`}
-  <div class="opt"><span>发牌速度</span>${seg('speed',[[1800,'慢'],[1000,'中'],[500,'快']],o.speed)}</div>`:(l=>l.length<5?l.join(''):l[0]+`<details class="more" ${moreOn?'open':''}><summary>自己调规则（${l.length-1}项）</summary>${l.slice(1).join('')}</details>`)(Object.entries(G.opts).map(([k,x])=>`<div class="opt"><span>${x.label}</span>${seg(k,x.vals,o[k])}</div>`));
+  <div class="opt"><span>发牌速度</span>${seg('speed',[[1800,'慢'],[1000,'中'],[500,'快']],o.speed)}</div>`:(l=>l.length<5?l.join(''):l[0]+`<button class="morebtn" data-a="more" aria-expanded="${moreOn}"><span>自己调规则（${l.length-1}项）</span><span>${moreOn?'收起 ▲':'展开 ▼'}</span></button>${moreOn?`<div class="more">${l.slice(1).join('')}</div>`:''}`)(Object.entries(G.opts).map(([k,x])=>`<div class="opt"><span>${x.label}</span>${seg(k,x.vals,o[k])}</div>`));
   app.innerHTML=`${dead()}<div class="bar"><span>房间 <b>${room}</b></span><span class="sp"></span>${me>=0?voBtn():''}<button data-a="share">发给朋友</button><button data-a="leave">退出</button></div>
   <div class="lobby"><div class="cur"><b>${G.name}</b><button class="go" data-a="games">换游戏（${V.menu.length}个）</button></div>${V.deck?`<p style="margin:0">这局有：${deckText()}</p>`:''}
   <input id="nm" maxlength="8" placeholder="先写名字，再选座位" aria-label="你的名字" autocomplete="off">
@@ -178,7 +178,7 @@ function lobby(){app.className='';
    ${i===me?`<button data-a="stand">站起来</button>`:!s||s.bot?`<button class="go" data-sit="${i}">坐这里</button>${me>=0?`<button data-bot="${i}">${s?'去掉':'加电脑'}</button>`:''}`:''}</div>`).join('')}
   ${opts}
   <button class="go" data-a="start" ${V.seats.every(Boolean)&&me>=0?'':'disabled'}>${V.seats.every(Boolean)?'开始':`等${n}个人坐满`}</button><div class="row"><button data-a="rules">${G.name}规则</button>${alone?'':'<button data-a="full">全屏玩</button>'}</div></div>`;
-  $('.lobby').scrollTop=keep;const de=$('details.more');if(de)de.ontoggle=()=>{moreOn=de.open};
+  $('.lobby').scrollTop=keep;
   $('#nm').value=name;$('#nm').oninput=e=>{name=e.target.value.trim();LS.set('name',name)};$('#nm').onblur=()=>setTimeout(draw,150);if(sheet)drawSheet();
 }
 const dead=()=>up?'':'<div class="dead">断线了，正在重新连接…</div>';
@@ -535,6 +535,7 @@ app.addEventListener('click',e=>{
   {const o=psel[0]??-1,m={nt:{t:'night',o},nt0:{t:'night',o:-1},ny:{t:'night',p:psel,c:csel},save:{t:'witch',save:true,o:-1},poi:{t:'witch',o},nou:{t:'witch',o:-1},vt:{t:'vote',o},vt0:{t:'vote',o:-1},sh:{t:'shoot',o},sh0:{t:'shoot',o:-1}}[a];if(m)return send(m)}
   if(!a&&!d.as&&!d.to&&!d.g&&!d.n3)return;
   if(a==='share')return share();
+  if(a==='more'){moreOn=!moreOn;return draw()}
   if(a==='voice')return vo.on?mute():startVoice();
   if(a==='vooff'){stopVoice();sheet='';return draw()}
   if(a==='full'){const e=document.documentElement;if(e.requestFullscreen){sheet='';drawSheet();return e.requestFullscreen().catch(()=>{sheet='full';drawSheet()})}sheet='full';return drawSheet()}
