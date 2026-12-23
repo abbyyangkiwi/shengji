@@ -136,7 +136,7 @@ export const VERSION = 2;
 export function newGame() {
   return {
     v: VERSION, phase: 'lobby', n: 4, seats: [null, null, null, null],
-    set: { speed: 1000, ntCross: true, decks: { 5: 2, 6: 3 }, friends: { 5: 2, 6: 2 } },
+    set: { speed: 1000, ntCross: true, fry: true, decks: { 5: 2, 6: 3 }, friends: { 5: 2, 6: 2 } },
     lv: [2, 2, 2, 2], dealer: null, round: 0, note: { n: 0, text: '' }, hands: [[], [], [], []],
   };
 }
@@ -174,7 +174,7 @@ function deal(g, rng) {
   Object.assign(g, {
     phase: 'deal', decks: D, nk: k, deck: d.slice(0, N - k), kitty: d.slice(N - k), dealt: 0, hands: fill(g, () => []),
     level: g.dealer === null ? 2 : g.lv[g.dealer], bid: null, passed: fill(g, false), T: null, cross: null, trick: null, last: null,
-    turn: null, got: fill(g, () => []), result: null, owner: g.dealer, friends: [], mates: [],
+    turn: null, got: fill(g, () => []), result: null, owner: g.dealer, friends: [], mates: [], holder: null, fryLeft: 0,
   });
 }
 // 强弱：张数越多越大；同样张数，级牌 < 小王 < 大王。王至少要一对
@@ -193,7 +193,29 @@ function finishBid(g, rng) {
   }
   g.T = { suit: g.bid ? g.bid.suit : -1, level: g.level };
   if (!g.bid) note(g, '没人亮主，这局打无主');
-  g.hands[g.dealer].push(...g.kitty); g.phase = 'bury';
+  takeKitty(g, g.dealer);
+}
+// ---------- 炒底 ----------
+// 扣完底后轮流问，能亮出更大的牌就改主、拿底牌、重新扣；直到一圈没人炒
+const takeKitty = (g, s) => { g.holder = s; g.hands[s].push(...g.kitty); g.phase = 'bury'; g.turn = null; };
+export const holderOf = g => g.holder ?? g.dealer;
+// 至少一对才能炒。先比张数，再比 方块 < 梅花 < 红桃 < 黑桃 < 小王 < 大王
+export const fryRank = cards => { const c = card(cards[0]); return cards.length * 10 + (c.s === 4 ? c.r - 10 : [4, 3, 2, 1][c.s]); };
+export function fryOptions(g, seat) {
+  if (g.phase !== 'fry' || g.turn !== seat) return [];
+  const cur = g.bid ? fryRank(g.bid.cards) : 0, out = [];
+  for (const c of kinds(g.hands[seat])) {
+    const x = card(c[0]);
+    if (x.s !== 4 && x.r !== g.level) continue;
+    for (let n = 2; n <= c.length; n++) { const cards = c.slice(0, n), st = fryRank(cards); if (st > cur) out.push({ st, n, suit: x.s === 4 ? -1 : x.s, cards }); }
+  }
+  return out.sort((a, b) => a.st - b.st);
+}
+function afterBury(g) {
+  g.turn = null;
+  if (g.n > 4) { g.phase = 'call'; return; }
+  g.phase = 'cross';
+  g.cross = { done: fill(g, false), team: [false, false], ret: fill(g, null), got: {} };
 }
 export const trumpsOf = (g, s) => g.hands[s].filter(id => grp(id, g.T) === 4);
 export function canCross(g, s) {
@@ -239,13 +261,21 @@ export function act(g, seat, m, rng) {
       if (g.phase !== 'bid') return '还没到时候';
       g.passed[seat] = true; if (g.passed.every(Boolean)) finishBid(g, rng); return null;
     case 'bury':
-      if (g.phase !== 'bury' || seat !== g.dealer) return '现在不是你扣底';
+      if (g.phase !== 'bury' || seat !== holderOf(g)) return '现在不是你扣底';
       if ((e = need(g.nk))) return e;
       g.hands[seat] = without(hand, cards); g.kitty = [...cards];
-      if (g.n > 4) { g.phase = 'call'; return null; }
-      g.phase = 'cross';
-      g.cross = { done: fill(g, false), team: [false, false], ret: fill(g, null), got: {} };
-      return null;
+      if (g.set.fry === false) { afterBury(g); return null; }
+      g.phase = 'fry'; g.turn = (seat + 1) % g.n; g.fryLeft = g.n - 1; return null;
+    case 'fry': {
+      const o = fryOptions(g, seat).find(o => o.st === m.st);
+      if (!o) return '现在不能这样炒';
+      g.bid = { ...o, seat }; g.T = { suit: o.suit, level: g.level };
+      note(g, `${nm(g, seat)} 炒底：${o.n > 1 ? ['', '', '一对', '三张'][o.n] : ''}${o.suit < 0 ? (card(o.cards[0]).r === 16 ? '大王，无主' : '小王，无主') : SUITS[o.suit]}`);
+      takeKitty(g, seat); return null;
+    }
+    case 'nofry':
+      if (g.phase !== 'fry' || g.turn !== seat) return '还没轮到你';
+      g.turn = (seat + 1) % g.n; if (--g.fryLeft <= 0) afterBury(g); return null;
     case 'call': { // 找朋友
       if (g.phase !== 'call' || seat !== g.dealer) return '现在不是你找朋友';
       const want = g.set.friends[g.n], fs = Array.isArray(m.friends) ? m.friends : [];
@@ -353,7 +383,12 @@ function botMove(g, s) {
   const T = g.T, hand = g.hands[s];
   const cost = a => (grp(a, T) === 4 ? 50 : 0) + ord(a, T) + points([a]) * 2, cheap = ids => [...ids].sort((a, b) => cost(a) - cost(b));
   if (g.phase === 'bid') return g.passed[s] ? null : { t: 'pass' };
-  if (g.phase === 'bury') return s === g.dealer ? { t: 'bury', cards: cheap(hand).slice(0, g.nk) } : null;
+  if (g.phase === 'bury') return s === holderOf(g) ? { t: 'bury', cards: cheap(hand).slice(0, g.nk) } : null;
+  if (g.phase === 'fry') { // 电脑：这门牌够长、而且手里有一对以上才炒
+    if (g.turn !== s) return null;
+    const o = fryOptions(g, s).find(o => o.suit >= 0 && o.n > 1 && o.suit !== T.suit && hand.filter(id => card(id).s === o.suit).length >= hand.length * 0.32);
+    return o ? { t: 'fry', st: o.st } : { t: 'nofry' };
+  }
   if (g.phase === 'call') {
     if (s !== g.dealer) return null;
     const r = T.level === 14 ? 13 : 14, own = x => hand.filter(id => id % 54 === x * 13 + r - 2).length;
@@ -414,7 +449,7 @@ export function tick(g, rng) {
 // ---------- 每个人各自能看到的内容 ----------
 export function view(g, seat, online) {
   const v = {
-    phase: g.phase, n: g.n, me: seat, set: g.set, lv: g.lv, dealer: g.dealer, round: g.round, note: g.note,
+    phase: g.phase, n: g.n, me: seat, set: { ...g.set, fry: g.set.fry !== false }, lv: g.lv, dealer: g.dealer, round: g.round, note: g.note,
     seats: g.seats.map((s, i) => s && { name: s.name, bot: !!s.bot, on: !!s.bot || !!online[i], n: g.hands[i].length }),
   };
   if (g.phase === 'lobby') return v;
@@ -422,7 +457,7 @@ export function view(g, seat, online) {
   Object.assign(v, {
     level: g.level, decks: g.decks, nk: g.nk, T: g.T, bid: g.bid, pts: showTeam ? defPts(g) : 0, line: 40 * g.decks,
     got: showTeam ? all(g).filter(s => !onDealer(g, s)).flatMap(s => g.got[s]) : [], each: g.got.map(points),
-    turn: g.turn, trick: g.trick, last: g.last, result: g.result, passed: g.passed, friends: g.friends, mates: g.mates,
+    turn: g.turn, trick: g.trick, last: g.last, result: g.result, passed: g.passed, friends: g.friends, mates: g.mates, holder: holderOf(g),
   });
   if (g.phase === 'cross') { // 不公开谁够条件过河，只公开还差几个人确认
     v.crossLeft = g.cross.done.filter(x => !x).length;
@@ -433,9 +468,10 @@ export function view(g, seat, online) {
     const T = curT(g);
     v.hand = sortHand(g.hands[seat], T); v.groups = v.hand.map(id => grp(id, T));
     v.bids = bidOptions(g, seat).map(({ st, suit, n }) => ({ st, suit, n }));
+    v.fries = fryOptions(g, seat).map(({ st, suit, n, cards }) => ({ st, suit, n, big: card(cards[0]).r === 16 }));
     if (g.T) v.nTrump = trumpsOf(g, seat).length;
-    if (g.T && seat === g.dealer && g.phase !== 'bury') v.kitty = g.kitty;
-    if (g.phase === 'bury' && seat === g.dealer) v.fresh = g.kitty;
+    if (g.T && seat === holderOf(g) && g.phase !== 'bury') v.kitty = g.kitty;
+    if (g.phase === 'bury' && seat === holderOf(g)) v.fresh = g.kitty;
     if (g.cross && g.phase === 'cross') {
       Object.assign(v, { canCross: canCross(g, seat), crossDone: g.cross.done[seat], mustReturn: g.cross.ret[seat] !== null, fresh: g.cross.got[seat], trumps: trumpsOf(g, seat) });
     } else if (g.cross && g.phase === 'play' && !g.last) v.fresh = g.cross.got[seat];
