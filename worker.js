@@ -5,10 +5,13 @@ import * as shengji from './game.js';
 import * as climb from './climb.js';
 import * as holdem from './holdem.js';
 import * as mahjong from './mahjong.js';
+import * as gamble from './gamble.js';
+import * as board from './board.js';
+import * as wolf from './wolf.js';
 import { reseat } from './common.js';
 
 // 所有游戏。想加新游戏：写一个导出 GAMES、newGame、act、tick、waitTime、view 的文件，放进 MODS
-const MODS = [climb, holdem, mahjong];
+const MODS = [climb, holdem, mahjong, gamble, board, wolf];
 const LIST = { sj: { name: '80分', sizes: [4, 5, 6], opts: {}, mod: shengji } };
 for (const mod of MODS) for (const [k, x] of Object.entries(mod.GAMES)) LIST[k] = { ...x, mod };
 const MENU = Object.entries(LIST).map(([k, x]) => ({ k, name: x.name, sizes: x.sizes, opts: x.opts }));
@@ -53,12 +56,12 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    ctx.blockConcurrencyWhile(async () => { this.g = await ctx.storage.get('g'); if (this.g?.v !== VERSION) this.g = newGame(); });
+    ctx.blockConcurrencyWhile(async () => { this.g = await ctx.storage.get('g'); if (this.g?.v !== VERSION) this.g = newGame(); this.repair(); });
   }
   async fetch(req) {
     const q = new URL(req.url).searchParams, token = q.get('k') || '', id = q.get('i') || '';
     if (!/^[\w-]{16,64}$/.test(token) || !/^[\w-]{8,40}$/.test(id)) return new Response('bad token', { status: 400 });
-    if (this.ctx.getWebSockets().length > 20) return new Response('房间太挤了', { status: 429 });
+    if (this.ctx.getWebSockets().length > 30) return new Response('房间太挤了', { status: 429 });
     const old = this.ctx.getWebSockets().filter(w => this.info(w).id === id && this.token(w) === token); // 同一个页面重连，关掉旧连接
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -117,6 +120,13 @@ export class Room extends DurableObject {
       return list.map(x => ({ ...x, urls: [x.urls].flat().filter(u => !/:53(\?|$)/.test(u)) }));
     } catch { return base; }
   }
+  // 更新代码后，旧房间缺的设置补上默认值；规则大改过的牌局退回选座位
+  repair() {
+    const g = this.g, k = g.kind; if (!k || k === 'sj') return;
+    if (!LIST[k]) { this.g = newGame(); return; }
+    const f = LIST[k].mod.newGame(k); g.set = { ...f.set, ...g.set };
+    if (k === 'mj' && g.phase !== 'lobby' && !g.won) this.g = Object.assign(f, { n: g.n, seats: g.seats, set: g.set, score: g.seats.map(() => 0) });
+  }
   // 换游戏：人留在座位上，人数不合适就换成最接近的
   switchGame(kind) {
     const old = this.g, d = LIST[kind];
@@ -164,7 +174,7 @@ export class Room extends DurableObject {
       if (g.phase !== 'lobby') return '开局以后不能改';
       if (m.key === 'n') return resize(g, m.val);
       const o = Object.hasOwn(def(g).opts, m.key) && def(g).opts[m.key];
-      if (o && o.vals.some(x => x[0] === m.val)) g.set[m.key] = m.val;
+      if (o && o.vals.some(x => x[0] === m.val)) { g.set[m.key] = m.val; def(g).mod.onSet?.(g, m.key); }
       return null;
     }
     if (m.t === 'set') {
