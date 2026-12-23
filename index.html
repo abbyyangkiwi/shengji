@@ -3,58 +3,81 @@
 <title>80分</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a3641">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="80分"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png">
 <style>
 :root{--felt:#0f4c5c;--deep:#0a3641;--line:#2b6b7b;--ink:#fff;--soft:#bcd8de;--card:#fffdf7;--go:#ff9b42;--red:#c8202f}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0}
-body{background:var(--felt);color:var(--ink);font:16px/1.45 -apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html{background:var(--deep)}body{margin:0}
+/* 页面比屏幕高一截：手指往上滑，浏览器就会把网址栏收起来 */
+html.touch body{min-height:calc(100lvh + 140px)}
+body{background:var(--felt);color:var(--ink);font:16px/1.45 -apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-x:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button,input{font:inherit;color:inherit}
 button{border:0;border-radius:12px;min-height:46px;padding:0 18px;background:var(--line);font-weight:600}
 button.go{background:var(--go);color:#2a1500}button:disabled{opacity:.4}
 button:focus-visible,input:focus-visible{outline:3px solid #fff}
-#app{height:100dvh;max-width:560px;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{position:fixed;left:0;right:0;top:0;height:100dvh;max-width:560px;margin:auto;display:flex;flex-direction:column;background:var(--felt);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .home{padding:12vh 24px 24px;display:grid;gap:14px;overflow:auto}
 .home h1{font-size:52px;line-height:1.05;margin:0}.home p{margin:0;color:var(--soft)}
 input{width:100%;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--deep);padding:0 14px;font-size:18px}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--deep);font-size:15px}
-.bar b{font-size:19px}.bar .sp{flex:1}.bar button{min-height:36px;padding:0 12px;font-size:14px}
+.bar b{font-size:19px}.bar .sp{flex:1}.bar button{min-height:36px;padding:0 12px;font-size:14px;white-space:nowrap}
 .lobby{padding:16px;display:grid;gap:12px;overflow:auto}
 .seatrow{display:flex;align-items:center;gap:10px;background:var(--deep);border-radius:14px;padding:10px 14px;min-height:66px}
 .seatrow .n{flex:1;font-size:18px;font-weight:600}.seatrow small{display:block;font-weight:400;color:var(--soft);font-size:13px}
 .opt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.opt span{flex:1 1 100%;color:var(--soft)}
 .opt button{flex:1;padding:0 8px}.opt button.on{background:#fff;color:var(--deep)}
-.table{flex:1;position:relative;overflow:hidden}
+.table{flex:1;position:relative;overflow:hidden;container-type:size;min-height:112px}
 .p{position:absolute;text-align:center;font-size:14px;width:88px;line-height:1.3}
 .p .who{display:inline-block;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--deep);border-radius:10px;padding:5px 9px;font-weight:600;border:2px solid transparent}
 .p.turn .who{border-color:var(--go);background:var(--go);color:#2a1500}.p.off .who{opacity:.5}
 .p small{display:block;color:var(--soft);font-size:13px}
-.p0{bottom:4px;left:calc(50% - 44px)}.p1{right:2px;top:36%}.p2{top:6px;left:calc(50% - 44px)}.p3{left:2px;top:36%}
+.p.B{bottom:4px;left:calc(50% - 44px)}.p.R{right:2px;top:var(--y)}.p.L{left:2px;top:var(--y)}.p.T{top:6px;left:calc(var(--x) - 44px)}
+.p.mate .who{background:#fff;color:var(--deep)}.p.mate.turn .who{background:var(--go);color:#2a1500}
+.p small{white-space:nowrap}.mic{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4fe08a;margin-right:5px}.mic.off{background:none;border:2px solid #9ab}
+.p.talk .who{box-shadow:0 0 0 3px #7dffb0}
 .pl{position:absolute;display:flex;justify-content:center}
-.pl0{bottom:58px;left:0;right:0}.pl2{top:58px;left:0;right:0}.pl1{right:92px;top:calc(36% - 6px)}.pl3{left:92px;top:calc(36% - 6px)}
+.pl.B{bottom:60px;left:0;right:0}.pl.T{top:56px;left:var(--x);transform:translateX(-50%)}.pl.R{right:92px;top:calc(var(--y) - 6px)}.pl.L{left:92px;top:calc(var(--y) - 6px)}
 .mid{position:absolute;left:92px;right:92px;top:50%;transform:translateY(-50%);text-align:center;font-size:17px;font-weight:600;pointer-events:none}
 .c{position:relative;flex:none;width:46px;height:64px;background:var(--card);color:#1b1b1b;border-radius:7px;box-shadow:-1px 0 0 #0005,0 1px 3px #0005;font-weight:700;line-height:1;padding:7px 0 0 4px;text-align:left}
 .c i{font-style:normal;display:block;font-size:20px;letter-spacing:-1px}.c u{text-decoration:none;display:block;font-size:17px;margin-top:2px;font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans",sans-serif}
 .c.r{color:var(--red)}.c.jk i{font-size:13px;letter-spacing:0;line-height:1.12;width:14px;white-space:normal;word-break:break-all}
 .c.t::after{content:"";position:absolute;left:0;right:0;top:0;height:5px;border-radius:7px 7px 0 0;background:var(--go)}
 .c+.c{margin-left:-22px}
-.pl .c{width:40px;height:56px}.pl .c+.c{margin-left:-20px}.pl.big .c+.c{margin-left:-27px}
+.pl .c{width:40px;height:56px}.pl .c+.c{margin-left:-20px}.pl.big .c+.c{margin-left:-24px}
 .pl.win .c{box-shadow:-1px 0 0 #0005,0 0 0 3px var(--go)}
 .hand{padding:14px 6px 6px;background:var(--deep)}
-.hr{display:flex;justify-content:center;height:54px}.hr:last-child{height:70px}
+.hr{display:flex;justify-content:center;height:var(--rh,54px)}.hr:last-child{height:70px}
 .hr .c{width:50px;height:70px}.hr .c+.c{margin-left:var(--ov)}
 .hr .c.sel{transform:translateY(-12px);background:#ffe2c2}.hr .c.fresh{background:#fff3b8}.hr .c.fresh.sel{background:#ffd08f}
 .act{min-height:62px;padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;background:var(--deep)}
 .act .tip{flex:1 1 100%;text-align:center;font-size:15px;color:#fff}
 .act button{flex:1;padding:0 8px;white-space:nowrap}
-.toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);background:#000d;padding:12px 18px;border-radius:12px;z-index:9;font-weight:600;max-width:86%;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
+.toast{position:fixed;left:50%;top:33%;width:max-content;transform:translateX(-50%);background:#000d;padding:12px 18px;border-radius:12px;z-index:9;font-weight:600;max-width:min(60%,300px);text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
 .sheet{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}
 .sheet>div{background:var(--card);color:#1b1b1b;border-radius:18px;padding:20px;width:100%;max-width:420px;max-height:88dvh;overflow:auto;display:grid;gap:12px}
 .sheet h2{margin:0;font-size:32px;line-height:1.1}.sheet p{margin:0}.sheet button{background:#dfe8ea;color:#1b1b1b}.sheet button.go{background:var(--go)}
 .cs{display:flex;flex-wrap:wrap;gap:6px 0;padding-left:2px}.cs .c+.c{margin-left:-14px}
 .sheet h3{margin:0;font-size:15px}
 .dead{background:#7c1f2a;text-align:center;padding:6px;font-size:14px}
-@media(max-height:640px){.hr{height:46px}.hr:last-child{height:62px}.hr .c{height:62px}.act{min-height:54px;padding:5px 12px}}
+.call{display:grid;gap:10px;width:100%}.bar span{white-space:nowrap}@media(max-width:480px){.bar{gap:7px;padding:8px;font-size:14px}.bar b{font-size:17px}.bar button{padding:0 9px}}
+.call .f{display:flex;gap:6px;align-items:center}.call select{flex:1;min-height:44px;border-radius:10px;border:0;background:#fff;color:#1b1b1b;font:inherit;font-weight:600;padding:0 6px;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none}
+.friends{text-align:center;font-size:14px;padding:4px 8px;background:var(--line)}
+@container(max-height:250px){.mid{top:auto;bottom:18px;transform:none;left:8px;right:auto;max-width:34%;text-align:left;font-size:14px}}
+@media(max-height:640px) and (orientation:portrait){.hr{height:min(46px,var(--rh,46px))}.hr:last-child{height:62px}.hr .c{height:62px}.act{min-height:54px;padding:5px 12px}}
+/* 手机横过来：牌桌在左，信息和按钮在右，手牌铺满整个底边 */
+@media(orientation:landscape) and (max-height:560px){
+#app{max-width:none}
+#app.t{display:grid;grid-template:"tb bar" auto "tb fr" auto "tb act" 1fr "hd hd" auto/minmax(0,1fr) 216px}
+#app.t .bar{grid-area:bar;flex-wrap:wrap;gap:2px 8px;padding:6px 10px;font-size:14px}#app.t .bar .sp{display:none}#app.t .bar b{font-size:16px}#app.t .bar button{flex:1 1 80px;min-height:36px;padding:0 6px;white-space:nowrap}#app.t .friends{grid-area:fr;font-size:13px;line-height:1.35}.toast{top:42%!important;left:calc((100% - 216px)/2)!important;max-width:320px!important;font-size:14px}
+#app.t .table{grid-area:tb;min-height:0}#app.t .hand{grid-area:hd;padding:12px 4px 2px}#app.t .act{grid-area:act;align-content:center;min-height:0;padding:4px 10px;overflow:auto;gap:6px}
+#app.t .act button{min-height:42px;flex:1 1 auto}#app.t .call .tip{display:none}#app.t .call select{font-size:14px;padding:0 2px}#app.t .act .tip{font-size:14px;line-height:1.3}#app.t .hr{height:44px}#app.t .hr:last-child{height:66px}#app.t .hr .c{height:62px}
+#app.t .pl .c{width:36px;height:50px}#app.t .p.B{left:calc(50% + 34px);bottom:2px;text-align:left}#app.t .pl.B{bottom:4px;left:auto;right:calc(50% - 24px)}#app.t .p.T{left:calc(var(--x) - 92px)}#app.t .pl.T{top:4px;transform:none;left:var(--x)}
+#app.t .dead{position:fixed;top:0;left:0;right:0;z-index:4}.home{padding-top:20px}.home h1{font-size:36px}.home,.lobby{width:100%;max-width:640px;margin:0 auto}
+.sheet>div{max-width:640px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div id="app"></div><div class="toast" id="toast" role="status"></div>
@@ -66,7 +89,11 @@ const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v)
 let key=LS.get('k');if(!key){key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');LS.set('k',key)}
 let name=LS.get('name')||'',room=(new URLSearchParams(location.search).get('r')||'').replace(/\D/g,'').slice(0,6);
 if(room.length<4)room='';
-let ws,V=null,up=false,sel=new Set(),sheet='',seenNote=null,phase='',lastPong=0,tt;
+const sid=Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>b.toString(16).padStart(2,'0')).join('');
+if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch');
+const alone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+let ws,V=null,pick=[],up=false,sel=new Set(),sheet='',seenNote=null,phase='',lastPong=0,tt;
+const vo={on:false,mute:false,mic:null,pc:new Map(),ice:null,bad:new Map(),stuck:false};
 const SU=['♠','♥','♣','♦'],SN=['黑桃','红桃','梅花','方块'],rk=r=>({11:'J',12:'Q',13:'K',14:'A'}[r]||r);
 const cd=id=>{const i=id%54;return i>=52?{s:4,r:i-37}:{s:i/13|0,r:i%13+2}};
 const suitName=s=>s<0?'无主':SU[s]+'\uFE0E '+SN[s];
@@ -77,10 +104,10 @@ const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));else toast('�
 
 function connect(){
   if(!room)return;if(ws){ws.onclose=null;try{ws.close()}catch{}}
-  const w=ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/${room}?k=${key}`);
-  w.onopen=()=>{up=true;lastPong=Date.now();draw()};
+  const w=ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/${room}?k=${key}&i=${sid}`);
+  w.onopen=()=>{up=true;lastPong=Date.now();if(vo.on)send({t:'voice',on:true,mute:vo.mute});draw()};
   w.onclose=()=>{if(ws!==w)return;up=false;draw();setTimeout(()=>{if(ws===w)connect()},1500)};
-  w.onmessage=e=>{lastPong=Date.now();if(e.data==='pong')return;const m=JSON.parse(e.data);if(m.err)return toast(m.err);take(m.v)};
+  w.onmessage=e=>{lastPong=Date.now();if(e.data==='pong')return;const m=JSON.parse(e.data);if(m.err)return toast(m.err);if(m.ice){vo.ice=m.ice;return}if(m.rtc)return signal(m.rtc);if(m.v)take(m.v)};
 }
 setInterval(()=>{if(!ws||ws.readyState!==1)return;if(Date.now()-lastPong>40000)return connect();ws.send('ping')},15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&room){connect();wake()}});
@@ -90,67 +117,72 @@ function take(v){
   const first=!V,old=phase,ret=V&&V.mustReturn;V=v;if(v.mustReturn&&!ret)sel.clear();phase=v.phase;
   if(v.note.n!==seenNote){if(!first&&v.note.text)toast(v.note.text);seenNote=v.note.n}
   if(v.hand)for(const c of[...sel])if(!v.hand.includes(c))sel.delete(c);
-  if(old!==phase){if(old&&phase!=='trick'&&old!=='trick')sel.clear();if(phase==='cross'&&v.canCross)for(const c of v.trumps)sel.add(c);if(phase==='end'||phase==='over')sheet='';if(phase==='lobby')sel.clear()}
-  draw();
+  if(old!==phase){if(old&&phase!=='trick'&&old!=='trick')sel.clear();if(phase==='cross'&&v.canCross)for(const c of v.trumps)sel.add(c);if(phase==='end'||phase==='over')sheet='';if(phase==='lobby')sel.clear();if(phase==='call')pick=defaultPick()}
+  syncVoice();draw();
 }
 
-function home(){
-  app.innerHTML=`<div class="home"><h1>80分</h1><p>四个人，两副牌，慢慢打。</p>
+function home(){app.className='';const last=LS.get('room');
+  app.innerHTML=`<div class="home"><h1>80分</h1><p>4到6个人，慢慢打。</p>
   <input id="nm" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off">
   <button class="go" id="new">开一个新房间</button>
-  <div class="row"><input id="rm" inputmode="numeric" maxlength="6" placeholder="房间号" aria-label="房间号"><button id="join">进房间</button></div></div>`;
+  ${last?`<button id="back">回到房间 ${esc(last)}</button>`:''}<div class="row"><input id="rm" inputmode="numeric" maxlength="6" placeholder="房间号" aria-label="房间号"><button id="join">进房间</button></div></div>`;
   $('#nm').value=name;$('#nm').oninput=e=>{name=e.target.value.trim();LS.set('name',name)};
-  const go=r=>{room=r;history.replaceState(null,'','?r='+r);app.innerHTML='';connect();wake()};
-  $('#new').onclick=()=>go(String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000));
+  const go=r=>{room=r;LS.set('room',r);history.replaceState(null,'','?r='+r);app.innerHTML='';connect();wake()};
+  if(last)$('#back').onclick=()=>go(last.replace(/\D/g,''));$('#new').onclick=()=>go(String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000));
   $('#join').onclick=()=>{const r=$('#rm').value.replace(/\D/g,'');r.length>=4?go(r):toast('房间号是 6 位数字')};
 }
-const lv=t=>rk(V.levels[t]);
-function lobby(){
-  const o=V.set,me=V.me,ae=document.activeElement?.id==='nm';if(ae)return;
-  app.innerHTML=`${dead()}<div class="bar"><span>房间 <b>${room}</b></span><span class="sp"></span><button data-a="share">发给朋友</button><button data-a="leave">退出</button></div>
+function lobby(){app.className='';
+  const o=V.set,me=V.me,n=V.n,seg=(k,list,cur)=>list.map(([v,t])=>`<button data-k="${k}" data-v="${v}" class="${cur===v?'on':''}">${t}</button>`).join(''),ae=document.activeElement?.id==='nm';if(ae)return;
+  app.innerHTML=`${dead()}<div class="bar"><span>房间 <b>${room}</b></span><span class="sp"></span>${me>=0?voBtn():''}<button data-a="share">发给朋友</button><button data-a="leave">退出</button></div>
   <div class="lobby"><input id="nm" maxlength="8" placeholder="先写名字，再选座位" aria-label="你的名字" autocomplete="off">
-  ${V.seats.map((s,i)=>`<div class="seatrow"><div class="n">${s?esc(s.name):'空位'}<small>${'东南西北'[i]}，和${'西北东南'[i]}是一家${i===me?'，这是你':s&&!s.on?'，掉线了':''}</small></div>
+  <div class="opt"><span>几个人打</span>${seg('n',[[4,'4人'],[5,'5人'],[6,'6人']],n)}</div>
+  ${V.seats.map((s,i)=>`<div class="seatrow"><div class="n">${s?esc(s.name):'空位'}<small>${n===4?`${'东南西北'[i]}，和${'西北东南'[i]}是一家`:`${i+1}号`}${i===me?'，这是你':s&&!s.on?'，掉线了':''}</small></div>
    ${i===me?`<button data-a="stand">站起来</button>`:!s||s.bot?`<button class="go" data-sit="${i}">坐这里</button>${me>=0?`<button data-bot="${i}">${s?'去掉':'加电脑'}</button>`:''}`:''}</div>`).join('')}
   <div class="opt"><span>发牌速度</span>${[[1800,'慢'],[1000,'中'],[500,'快']].map(([v,t])=>`<button data-sp="${v}" class="${o.speed===v?'on':''}">${t}</button>`).join('')}</div>
-  <div class="opt"><span>打无主的时候</span><button data-nt="1" class="${o.ntCross?'on':''}">可以过河</button><button data-nt="0" class="${o.ntCross?'':'on'}">不能过河</button></div>
-  <button class="go" data-a="start" ${V.seats.every(Boolean)&&me>=0?'':'disabled'}>${V.seats.every(Boolean)?'开始':'等四个人坐满'}</button></div>`;
+  ${n===4?`<div class="opt"><span>打无主的时候</span><button data-nt="1" class="${o.ntCross?'on':''}">可以过河</button><button data-nt="0" class="${o.ntCross?'':'on'}">不能过河</button></div>`:`<div class="opt"><span>几副牌（三副牌满120分上台）</span>${seg('decks',[[2,'两副'],[3,'三副']],o.decks[n])}</div><div class="opt"><span>庄家找几个朋友</span>${seg('friends',[[1,'1个'],[2,'2个']],o.friends[n])}</div>`}
+  <button class="go" data-a="start" ${V.seats.every(Boolean)&&me>=0?'':'disabled'}>${V.seats.every(Boolean)?'开始':`等${n}个人坐满`}</button>${alone?'':'<button data-a="full">全屏玩</button>'}</div>`;
   $('#nm').value=name;$('#nm').oninput=e=>{name=e.target.value.trim();LS.set('name',name)};$('#nm').onblur=()=>setTimeout(draw,150);
 }
 const dead=()=>up?'':'<div class="dead">断线了，正在重新连接…</div>';
 
+const POS={4:[['B'],['R','50%','36%'],['T','50%'],['L','0','36%']],5:[['B'],['R','0','48%'],['T','72%'],['T','28%'],['L','0','48%']],6:[['B'],['R','0','60%'],['R','0','22%'],['T','50%'],['L','0','22%'],['L','0','60%']]};
+const at=p=>{const q=POS[V.n][p];return{c:q[0],s:`style="--x:${q[1]||0};--y:${q[2]||0}"`}};
 function seatsHtml(pos){
-  return V.seats.map((s,i)=>{const p=pos(i),off=!s.on,tags=[i===V.dealer?'庄':'',V.bid&&V.bid.seat===i&&(V.phase==='deal'||V.phase==='bid')?'亮 '+(V.bid.suit<0?'无主':SU[V.bid.suit]+'\uFE0E'):'',off?'掉线':'',`${s.n}张`].filter(Boolean).join(' · ');
-    const waiting=V.turn===i||(V.phase==='bury'&&i===V.dealer)||(V.phase==='trick'&&V.trick.win===i)||(V.phase==='cross'&&V.returning===i);
-    return `<div class="p p${p} ${waiting?'turn':''} ${off?'off':''}"><span class="who">${esc(s.name)}</span><small>${tags}</small>${V.me<0&&(off||s.bot)?`<button data-sit="${i}" style="min-height:36px;padding:0 10px">接手</button>`:''}</div>`}).join('');
+  return V.seats.map((s,i)=>{const p=pos(i),off=!s.on,tags=[i===V.dealer?'庄':V.mates.includes(i)?'朋友':'',V.n>4?'打'+rk(V.lv[i]):'',V.bid&&V.bid.seat===i&&(V.phase==='deal'||V.phase==='bid')?'亮 '+(V.bid.suit<0?'无主':SU[V.bid.suit]+'\uFE0E'):'',off?'掉线':'',`${s.n}张`].filter(Boolean).join(' '),tk=(V.talk||[]).find(t=>t.seat===i);
+    const waiting=V.turn===i||((V.phase==='bury'||V.phase==='call')&&i===V.dealer)||(V.phase==='trick'&&V.trick.win===i)||(V.phase==='cross'&&V.returning===i);
+    return `<div class="p ${at(p).c} ${waiting?'turn':''} ${off?'off':''} ${V.n>4&&(i===V.dealer||V.mates.includes(i))?'mate':''}" data-seat="${i}" ${at(p).s}><span class="who">${tk?`<i class="mic ${tk.mute?'off':''}" aria-label="${tk.mute?'静音':'语音开着'}"></i>`:''}${esc(s.name)}</span><small>${tags}</small>${V.me<0&&(off||s.bot)?`<button data-sit="${i}" style="min-height:36px;padding:0 10px">接手</button>`:''}</div>`}).join('');
 }
 function table(){
-  const base=V.me<0?0:V.me,pos=i=>(i-base+4)%4,tr=V.trick,me=V.me,mine=i=>i===me?'你':V.seats[i].name;
+  const base=V.me<0?0:V.me,pos=i=>(i-base+V.n)%V.n,tr=V.trick,me=V.me,mine=i=>i===me?'你':V.seats[i].name;
   let mid='';
   if(V.phase==='deal')mid=V.bid?'':'发牌中…';
   if(V.phase==='bury')mid=me===V.dealer?'':`等 ${esc(mine(V.dealer))} 扣底`;
+  if(V.phase==='call')mid=me===V.dealer?'':`等 ${esc(mine(V.dealer))} 找朋友`;
   if(V.phase==='cross')mid=V.returning>=0?`等 ${esc(mine(V.returning))} 还牌`:`过河阶段，还差 ${V.crossLeft} 人确认`;
   if(V.phase==='bid')mid=`还差 ${V.passed.filter(x=>!x).length} 人确认`;
   if(V.phase==='trick')mid=`${esc(mine(tr.win))} 大${tr.pts?`，${tr.pts}分`:''}`;
   const bid=V.bid&&(V.phase==='deal'||V.phase==='bid')?[{seat:V.bid.seat,cards:V.bid.cards}]:[];
-  const plays=(tr?tr.plays:bid).map(p=>`<div class="pl pl${pos(p.seat)} ${p.cards.length>4?'big':''} ${tr&&tr.win===p.seat?'win':''}">${p.cards.map(c=>C(c)).join('')}</div>`).join('');
+  const plays=(tr?tr.plays:bid).map(p=>`<div class="pl ${at(pos(p.seat)).c} ${p.cards.length>4?'big':''} ${tr&&tr.win===p.seat?'win':''}" ${at(pos(p.seat)).s}>${p.cards.map(c=>C(c)).join('')}</div>`).join('');
   const T=V.T||(V.bid&&{suit:V.bid.suit});
-  const my=V.me<0?0:V.me%2;
-  app.innerHTML=`${dead()}<div class="bar"><span>我方 <b>${lv(my)}</b> 对方 <b>${lv(1-my)}</b></span><span>打${rk(V.level)} <b>${T?(T.suit<0?'无主':SU[T.suit]+'\uFE0E'):'未定主'}</b></span><span class="sp"></span><span>闲家 <b>${V.pts}</b>分</span><button data-a="menu">更多</button></div>
+  app.className='t';app.innerHTML=`${dead()}<div class="bar">${V.n===4?`<span>我方 <b>${rk(V.lv[base])}</b> 对方 <b>${rk(V.lv[(base+1)%4])}</b></span>`:''}<span>打${rk(V.level)} <b>${T?(T.suit<0?'无主':SU[T.suit]+'\uFE0E'):'未定主'}</b></span><span class="sp"></span><span>闲家 <b>${V.pts}</b>/${V.line}</span>${me>=0?voBtn():''}<button data-a="menu">更多</button></div>${V.friends.length&&V.phase!=='end'&&V.phase!=='over'?`<div class="friends">${V.friends.map(friendLine).join('　')}</div>`:''}
   <div class="table">${seatsHtml(pos)}${plays}<div class="mid">${mid}</div></div>${me<0?`<div class="act"><div class="tip">你在旁观。有人掉线时可以接手他的座位。</div></div>`:hand()+actions()}`;
   drawSheet();
 }
+const wide=()=>innerWidth>innerHeight&&innerHeight<=560;
 function hand(){
-  const h=V.hand,W=Math.min(innerWidth,560)-12,per=h.length>26?12:h.length>13?Math.ceil(h.length/2)>11?Math.ceil(h.length/(h.length>22?3:2)):Math.ceil(h.length/2):13,rows=[];
+  const h=V.hand,cs=getComputedStyle(app),W=app.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-12,min=wide()?23:28,rows=[];
+  const most=Math.floor((W-50)/min)+1,nr=Math.max(h.length>13&&!wide()?2:1,Math.ceil(h.length/most)),per=Math.max(1,Math.ceil(h.length/nr));
   for(let i=0;i<h.length;i+=per)rows.push(h.slice(i,i+per));
   const step=Math.min(40,(W-50)/Math.max(1,per-1)),fr=new Set(V.fresh||[]);
-  return `<div class="hand" style="--ov:${step-50}px">${rows.map(r=>`<div class="hr">${r.map(c=>C(c,`${V.groups[h.indexOf(c)]===4?'t':''} ${sel.has(c)?'sel':''} ${fr.has(c)?'fresh':''}`,'div',`data-c="${c}" role="button"`)).join('')}</div>`).join('')||'<div class="hr"></div>'}</div>`;
+  return `<div class="hand" style="--ov:${step-50}px;--rh:${rows.length>3?44:54}px">${rows.map(r=>`<div class="hr">${r.map(c=>C(c,`${V.groups[h.indexOf(c)]===4?'t':''} ${sel.has(c)?'sel':''} ${fr.has(c)?'fresh':''}`,'div',`data-c="${c}" role="button"`)).join('')}</div>`).join('')||'<div class="hr"></div>'}</div>`;
 }
 function actions(){
   const n=sel.size,me=V.me,b=(a,t,go,dis)=>`<button data-a="${a}" class="${go?'go':''}" ${dis?'disabled':''}>${t}</button>`,tip=t=>`<div class="tip">${t}</div>`;let x='';
-  const bids=()=>V.bids.map(o=>`<button class="go" data-bid="${o.st},${o.suit}">${o.suit<0?(o.st===4?'一对大王 无主':'一对小王 无主'):(o.st===2?'一对 ':'')+SU[o.suit]+'\uFE0E'}</button>`).join('');
+  const bids=()=>V.bids.map(o=>`<button class="go" data-bid="${o.st},${o.suit}">${o.suit<0?`${o.n===2?'一对':'三张'}${o.st%10===6?'大王':'小王'} 无主`:['','','一对 ','三张 '][o.n]+SU[o.suit]+'\uFE0E'}</button>`).join('');
   if(V.phase==='deal')x=(V.bids.length?tip(V.bid?'可以反主':'可以亮主')+bids():tip('等发牌，拿到'+rk(V.level)+'就可以亮主'));
   if(V.phase==='bid')x=V.passed[me]?tip('等其他人确认')+bids():tip(V.bids.length?'还能亮主，不亮就点"不亮了"':'牌发完了')+bids()+b('pass',V.bids.length?'不亮了':'好了',!V.bids.length);
-  if(V.phase==='bury')x=me===V.dealer?tip(`选8张扣到底牌（黄色是刚拿起的底牌）`)+b('bury',`扣底 ${n}/8`,1,n!==8):tip('庄家在扣底');
+  if(V.phase==='bury')x=me===V.dealer?tip(`选${V.nk}张扣到底牌（黄色是刚拿起的底牌）`)+b('bury',`扣底 ${n}/${V.nk}`,1,n!==V.nk):tip('庄家在扣底');
+  if(V.phase==='call')x=me===V.dealer?callForm():tip('庄家在找朋友');
   if(V.phase==='cross'){
     if(V.mustReturn)x=tip('对家过河给了你5张（黄色）。选5张还给他')+b('giveback',`还牌 ${n}/5`,1,n!==5);
     else if(V.crossDone)x=tip(V.fresh?'黄色是对家给你的5张':'等其他人确认');
@@ -163,14 +195,67 @@ function actions(){
   if(V.phase==='over')x=b('result','看结果')+b('again','再来一盘',1);
   return `<div class="act">${x}</div>`;
 }
+// ---------- 找朋友 ----------
+function defaultPick(){const r=V.T.level===14?13:14,ss=[2,3,0,1].filter(s=>s!==V.T.suit);return Array.from({length:V.set.friends[V.n]},(_,i)=>({s:ss[i],r,nth:1}))}
+const friendLine=f=>`第${f.nth}个出${SU[f.s]}\uFE0E${rk(f.r)}：${f.seat===null?(f.seen?`已出${f.seen}张`:'还没出'):f.seat===V.dealer?'庄家自己':esc(V.seats[f.seat].name)}`;
+function callForm(){
+  if(!pick.length)pick=defaultPick();
+  const sl=(i,k,o)=>`<select data-pi="${i}" data-pf="${k}" aria-label="${{nth:'第几个',s:'花色',r:'点数'}[k]}">${o.map(([v,t])=>`<option value="${v}" ${pick[i][k]===v?'selected':''}>${t}</option>`).join('')}</select>`;
+  return `<div class="call"><div class="tip">找朋友：谁出了这张牌，谁就是你的朋友</div>${pick.map((_,i)=>`<div class="f">${sl(i,'nth',Array.from({length:V.decks},(_,k)=>[k+1,`第${k+1}个出`]))}${sl(i,'s',[0,1,2,3].filter(s=>s!==V.T.suit).map(s=>[s,SU[s]+'\uFE0E '+['黑桃','红桃','草花','方片'][s]]))}${sl(i,'r',[14,13,12,11,10,9,8,7,6,5,4,3,2].filter(r=>r!==V.T.level).map(r=>[r,rk(r)]))}</div>`).join('')}<button class="go" data-a="call">就找他们</button></div>`;
+}
+// ---------- 语音 ----------
+const voBtn=()=>`<button data-a="voice" class="${vo.on&&!vo.mute?'go':''}">${vo.on?(vo.mute?'已静音':'说话中'):'语音'}</button>`;
+async function startVoice(){
+  if(!window.RTCPeerConnection)return toast('这个浏览器不支持语音，换 Safari 或 Chrome 打开');
+  try{vo.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});toast('语音开了，再点一下可以静音')}
+  catch{vo.mic=null;toast('没拿到麦克风权限，现在只能听')}
+  vo.on=true;vo.mute=!vo.mic;send({t:'voice',on:true,mute:vo.mute});draw();
+}
+function mute(){if(!vo.mic)return toast('没有麦克风权限，只能听。去浏览器设置里允许麦克风，再退出语音重开');vo.mute=!vo.mute;vo.mic.getTracks().forEach(t=>t.enabled=!vo.mute);send({t:'voice',on:true,mute:vo.mute});draw()}
+function stopVoice(){if(!vo.on)return;vo.on=false;send({t:'voice',on:false});if(vo.mic)vo.mic.getTracks().forEach(t=>t.stop());vo.mic=null;for(const id of[...vo.pc.keys()])drop(id)}
+function drop(id){const p=vo.pc.get(id);if(!p)return;vo.pc.delete(id);p.c.onconnectionstatechange=null;p.c.close();p.a.srcObject=null;p.a.remove()}
+function peer(id){
+  drop(id);const c=new RTCPeerConnection({iceServers:vo.ice}),a=document.createElement('audio'),p={c,a,q:[],gone:0,t:Date.now()};
+  a.autoplay=true;a.setAttribute('playsinline','');document.body.append(a);vo.pc.set(id,p);
+  c.onicecandidate=e=>{if(e.candidate)send({t:'rtc',to:id,d:{ice:e.candidate}})};
+  c.ontrack=e=>{a.srcObject=e.streams[0]||new MediaStream([e.track]);a.play().catch(()=>{vo.stuck=true})};
+  c.onconnectionstatechange=()=>{if(c.connectionState==='connected')vo.bad.delete(id);if(c.connectionState==='failed'){const k=(vo.bad.get(id)||0)+1;vo.bad.set(id,k);drop(id);
+    if(k===2){const t=V.talk.find(x=>x.id===id);toast(`和 ${t&&t.seat>=0?V.seats[t.seat].name:'一个朋友'} 的语音连不上，可以都换成 Wi-Fi 再试`)}
+    if(k<6)setTimeout(syncVoice,1500*k)}};
+  return p;
+}
+async function call(id){const p=peer(id),t=vo.mic&&vo.mic.getAudioTracks()[0];
+  try{p.c.addTransceiver(t||'audio',t?{direction:'sendrecv',streams:[vo.mic]}:{direction:'recvonly'});await p.c.setLocalDescription(await p.c.createOffer());send({t:'rtc',to:id,d:{sdp:p.c.localDescription}})}catch{drop(id)}}
+async function signal({from,d}){
+  if(!vo.on)return;
+  try{
+    if(d.sdp&&d.sdp.type==='offer'){const p=peer(from);await p.c.setRemoteDescription(d.sdp);if(vo.mic)for(const t of vo.mic.getAudioTracks())p.c.addTrack(t,vo.mic);
+      await p.c.setLocalDescription(await p.c.createAnswer());send({t:'rtc',to:from,d:{sdp:p.c.localDescription}});for(const i of p.q.splice(0))await p.c.addIceCandidate(i)}
+    else{const p=vo.pc.get(from);if(!p)return;if(d.sdp){await p.c.setRemoteDescription(d.sdp);for(const i of p.q.splice(0))await p.c.addIceCandidate(i)}
+      else if(d.ice){if(p.c.remoteDescription)await p.c.addIceCandidate(d.ice);else p.q.push(d.ice)}}
+  }catch(e){console.warn('voice',e)}
+}
+// 名单里编号小的一方主动拨；掉线的人给 10 秒回来
+function syncVoice(){
+  if(!vo.on||!V||!V.talk||!vo.ice||!V.talk.some(x=>x.id===sid))return;const ids=new Set(V.talk.map(x=>x.id));
+  for(const id of ids){if(id===sid)continue;const p=vo.pc.get(id);if(p)p.gone=0;else if(sid<id)call(id)}
+  for(const[id,p]of vo.pc)if(!ids.has(id)){p.gone=p.gone||Date.now();if(Date.now()-p.gone>10000)drop(id)}
+}
+setInterval(()=>{syncVoice();for(const[id,p]of vo.pc)if(sid<id&&p.c.connectionState!=='connected'&&Date.now()-p.t>20000){drop(id);if((vo.bad.get(id)||0)<6){vo.bad.set(id,(vo.bad.get(id)||0)+1);call(id)}}},3000);
+setInterval(()=>{if(!vo.on||!V||!V.talk)return;for(const t of V.talk){const p=vo.pc.get(t.id);if(!p||t.seat<0)continue;let l=0;try{const r=p.c.getReceivers()[0];l=r&&r.getSynchronizationSources()[0]?.audioLevel||0}catch{}
+  const e=app.querySelector(`[data-seat="${t.seat}"]`);if(e)e.classList.toggle('talk',!t.mute&&l>.02)}},250);
+document.addEventListener('click',()=>{if(vo.stuck){vo.stuck=false;for(const p of vo.pc.values())p.a.play().catch(()=>{vo.stuck=true})}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')for(const p of vo.pc.values())p.a.play().catch(()=>{vo.stuck=true})});
+
 function drawSheet(){
-  $('.sheet')?.remove();let h='';const N=i=>esc(V.seats[i].name),tm=t=>`${N(t)}、${N(t+2)}`,cs=a=>`<div class="cs">${a.map(c=>C(c)).join('')}</div>`;
-  if((V.phase==='end'||V.phase==='over')&&sheet!=='hide'&&sheet!=='menu'&&sheet!=='last'){const r=V.result;
-    h=`<h2>${V.phase==='over'?`${tm(r.side)} 打过A，赢了`:r.flip?`${tm(r.side)} 上台`:`${tm(r.side)} 守住`}</h2><p>闲家一共 <b>${r.pts}</b> 分${r.mult?`，其中抠底 ${r.base}×${r.mult}=${r.base*r.mult} 分`:''}。${V.phase==='over'?'':r.up?`升 ${r.up} 级，下次打 ${rk(V.levels[r.side])}。`:`不升级，继续打 ${rk(V.levels[r.side])}。`}</p>${V.phase==='end'?`<p>下一局 ${N(V.dealer)} 坐庄。</p>`:''}<h3>底牌</h3>${cs(V.kitty)}<div class="row"><button data-a="hide">看牌桌</button>${V.me>=0?`<button class="go" data-a="${V.phase==='over'?'again':'nextRound'}">${V.phase==='over'?'再来一盘':'下一局'}</button>`:''}</div>`}
+  $('.sheet')?.remove();let h='';const N=i=>esc(V.seats[i].name),cs=a=>`<div class="cs">${a.map(c=>C(c)).join('')}</div>`;
+  if((V.phase==='end'||V.phase==='over')&&sheet!=='hide'&&!['menu','last','full'].includes(sheet)){const r=V.result;
+    h=`<h2>${r.win.map(N).join('、')} ${V.phase==='over'?'打过A，赢了':r.flip?'上台':'守住'}</h2>${V.n>4?`<p>庄家 ${N(r.dealer)}，${r.mates.length?`朋友是 ${r.mates.map(N).join('、')}`:'没有朋友，一个人打'}。</p>`:''}<p>闲家一共 <b>${r.pts}</b> 分（满${r.line}上台）${r.mult?`，其中抠底 ${r.base}×${r.mult}=${r.base*r.mult} 分`:''}。${V.phase==='over'?'':r.up?`赢的一边升 ${r.up} 级。`:'这次不升级。'}</p>${V.phase==='end'?`${V.n>4?`<p>现在：${V.seats.map((_,i)=>`${N(i)} 打${rk(V.lv[i])}`).join('，')}</p>`:''}<p>下一局 ${N(r.next)} 坐庄，打${rk(V.lv[r.next])}。</p>`:''}<h3>底牌</h3>${cs(V.kitty)}<div class="row"><button data-a="hide">看牌桌</button>${V.me>=0?`<button class="go" data-a="${V.phase==='over'?'again':'nextRound'}">${V.phase==='over'?'再来一盘':'下一局'}</button>`:''}</div>`}
   if(sheet==='menu')h=`<h2>更多</h2>${V.last?`<button data-a="last">看上一轮的牌</button>`:''}${V.got.length?`<h3>闲家已经抓到的分</h3>${cs(V.got)}`:''}${V.kitty&&V.phase!=='end'&&V.phase!=='over'?`<h3>你扣的底牌</h3>${cs(V.kitty)}`:''}
     ${V.me>=0?`<h3>发牌速度</h3><div class="row">${[[1800,'慢'],[1000,'中'],[500,'快']].map(([v,t])=>`<button data-sp="${v}" class="${V.set.speed===v?'go':''}">${t}</button>`).join('')}</div>`:''}
-    <button data-a="share">复制房间链接</button>${V.me>=0?`<button data-a="${sheet2?'again':'ask'}">${sheet2?'再点一次：全部重来，级数清零':'结束这盘，回到选座位'}</button>`:''}<button class="go" data-a="hide">回到牌桌</button>`;
+    ${V.friends.length?`<h3>朋友牌</h3><p>${V.friends.map(friendLine).join('<br>')}</p>`:''}${vo.on?'<button data-a="vooff">退出语音</button>':''}${alone?'':'<button data-a="full">全屏玩</button>'}<button data-a="share">发房间链接</button>${V.me>=0?`<button data-a="${sheet2?'again':'ask'}">${sheet2?'再点一次：全部重来，级数清零':'结束这盘，回到选座位'}</button>`:''}<button class="go" data-a="hide">回到牌桌</button>`;
   if(sheet==='last')h=`<h2>上一轮</h2>${V.last.plays.map(p=>`<h3>${N(p.seat)}${p.seat===V.last.win?'（最大）':''}</h3>${cs(p.cards)}`).join('')}<button class="go" data-a="hide">回到牌桌</button>`;
+  if(sheet==='full')h=`<h2>全屏玩</h2><p>苹果手机不让网页自己全屏，有两个办法：</p><p><b>最干净：放到主屏幕。</b>点浏览器的分享按钮，选“添加到主屏幕”，以后从桌面图标打开，就没有网址栏了。第一次要在里面重新输名字、进房间，所以最好开局前就弄好。</p><p><b>临时用：</b>手指按住牌桌中间往上滑一下，网址栏会缩小或收起来。</p><button class="go" data-a="hide">知道了</button>`;
   if(h){const d=document.createElement('div');d.className='sheet';d.innerHTML=`<div>${h}</div>`;app.append(d)}
 }
 let sheet2=false;
@@ -185,11 +270,16 @@ app.addEventListener('click',e=>{
   if(d.sit!==undefined){if(!name){toast('先写上你的名字');const i=$('#nm');if(i)i.focus();else name='牌友';if(i)return}return send({t:'sit',seat:+d.sit,name})}
   if(d.bot!==undefined)return send({t:'bot',seat:+d.bot});
   if(d.sp)return send({t:'set',key:'speed',val:+d.sp});
+  if(d.k)return send({t:'set',key:d.k,val:+d.v});
   if(d.nt)return send({t:'set',key:'ntCross',val:d.nt==='1'});
   if(d.bid){const[st,suit]=d.bid.split(',').map(Number);return send({t:'bid',st,suit})}
   if(!a)return;
   if(a==='share')return share();
-  if(a==='leave'){if(V.me>=0)send({t:'stand'});ws.onclose=null;ws.close();ws=null;room='';V=null;phase='';history.replaceState(null,'','/');return draw()}
+  if(a==='voice')return vo.on?mute():startVoice();
+  if(a==='vooff'){stopVoice();sheet='';return draw()}
+  if(a==='full'){const e=document.documentElement;if(e.requestFullscreen){sheet='';drawSheet();return e.requestFullscreen().catch(()=>{sheet='full';drawSheet()})}sheet='full';return drawSheet()}
+  if(a==='call')return send({t:'call',friends:pick});
+  if(a==='leave'){stopVoice();if(V.me>=0)send({t:'stand'});ws.onclose=null;ws.close();ws=null;room='';V=null;phase='';history.replaceState(null,'','/');LS.set('room','');return draw()}
   if(a==='clear'){sel.clear();return draw()}
   if(a==='ask'){sheet2=true;return drawSheet()}
   if(['menu','last','hide','result'].includes(a)){sheet=a==='result'?'':a==='hide'&&!['end','over'].includes(V.phase)?'':a;sheet2=false;return drawSheet()}
@@ -197,7 +287,8 @@ app.addEventListener('click',e=>{
   if(['bury','cross','giveback','play'].includes(a))return send({t:a,cards});
   send({t:a});
 });
-addEventListener('resize',()=>{if(V&&V.phase!=='lobby')draw()});
-draw();if(room){connect();wake()}
+app.addEventListener('change',e=>{const d=e.target.dataset;if(d.pi===undefined)return;pick[+d.pi][d.pf]=+e.target.value});
+addEventListener('resize',()=>{if(V&&V.phase!=='lobby'&&!(document.activeElement&&document.activeElement.tagName==='SELECT'))draw()});
+if(room)LS.set('room',room);draw();if(room){connect();wake()}
 }
 </script></body></html>

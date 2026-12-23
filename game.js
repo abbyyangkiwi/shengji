@@ -1,10 +1,9 @@
-// 80分(升级)规则引擎。纯逻辑，不依赖网络，方便单独测试。
-// 牌的编号 0-107，两副牌；id % 54 相同的两张是一模一样的牌。
+// 80分(升级)规则引擎，4-6人。纯逻辑，不依赖网络，方便单独测试。
+// 牌的编号：id % 54 相同的牌一模一样，每 54 张是一副。
 // 花色 0黑桃 1红桃 2梅花 3方块 4王；点数 2-14(A)，15小王，16大王。
 
 export const SUITS = ['黑桃', '红桃', '梅花', '方块'];
-export const partner = s => (s + 2) % 4;
-const next = s => (s + 1) % 4;
+const RN = r => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[r] || String(r));
 
 export function card(id) {
   const i = id % 54;
@@ -28,16 +27,22 @@ export function ord(id, T) {
 export function sortHand(ids, T) {
   const place = [1, 2, 3, 4, 0]; // 主牌在最前，其余黑红相间
   return [...ids].sort((a, b) =>
-    place[grp(a, T)] - place[grp(b, T)] || ord(b, T) - ord(a, T) || card(a).s - card(b).s || a - b);
+    place[grp(a, T)] - place[grp(b, T)] || ord(b, T) - ord(a, T) || card(a).s - card(b).s || a % 54 - b % 54 || a - b);
 }
 
 // ---------- 牌型 ----------
-function pairsOf(ids, T) {
+// 一个部分 = m 张相同 × k 个相连：单张(1,1) 对子(2,1) 三张(3,1) 拖拉机(2,k) 三张的拖拉机(3,k)
+const without = (a, b) => { const s = new Set(b); return a.filter(x => !s.has(x)); };
+function kinds(ids) {
   const m = new Map();
-  for (const id of ids) { const k = id % 54; m.set(k, [...(m.get(k) || []), id]); }
-  return [...m.values()].filter(p => p.length === 2).map(p => ({ cards: p, o: ord(p[0], T) }));
+  for (const id of ids) { const k = id % 54; if (m.has(k)) m.get(k).push(id); else m.set(k, [id]); }
+  return [...m.values()];
 }
-// 找 k 个相连的对子。优先从够用的最短一段里、从小的开始拿
+// 所有够 m 张的牌，各取 m 张；正好 m 张的排前面，尽量不拆更大的
+function tuples(ids, m, T) {
+  return kinds(ids).filter(c => c.length >= m).sort((a, b) => a.length - b.length).map(c => ({ cards: c.slice(0, m), o: ord(c[0], T) }));
+}
+// 找 k 个相连的。优先从够用的最短一段里、从小的开始拿
 function takeRun(ps, k, minTop = -1) {
   const have = new Set(ps.map(p => p.o));
   let best = null;
@@ -51,51 +56,55 @@ function takeRun(ps, k, minTop = -1) {
   if (!best) return null;
   return Array.from({ length: k }, (_, i) => ps.find(p => p.o === best.st + i));
 }
-const without = (a, b) => { const s = new Set(b); return a.filter(x => !s.has(x)); };
+const bySize = (a, b) => b.m * b.k - a.m * a.k || b.m - a.m || b.top - a.top;
 
-// 拆成若干部分：k=0 单张，k=1 对子，k>=2 拖拉机
 export function decompose(ids, T) {
-  let ps = pairsOf(ids, T), rest = ids; const out = [];
-  for (let k = ps.length; k >= 1; k--) {
+  let rest = ids; const out = [], max = Math.max(...kinds(ids).map(c => c.length)), tries = [];
+  for (let m = max; m >= 2; m--) for (let k = Math.floor(ids.length / m); k >= 1; k--) tries.push({ m, k });
+  tries.sort((a, b) => b.m * b.k - a.m * a.k || b.m - a.m);
+  for (const { m, k } of tries) {
     let run;
-    while ((run = takeRun(ps, k))) {
+    while (rest.length >= m * k && (run = takeRun(tuples(rest, m, T), k))) {
       const cs = run.flatMap(p => p.cards);
-      out.push({ k, top: run[k - 1].o, cards: cs });
-      ps = without(ps, run); rest = without(rest, cs);
+      out.push({ m, k, top: run[k - 1].o, cards: cs }); rest = without(rest, cs);
     }
   }
-  for (const id of rest) out.push({ k: 0, top: ord(id, T), cards: [id] });
-  return out.sort((a, b) => b.k - a.k || b.top - a.top);
+  for (const id of rest) out.push({ m: 1, k: 1, top: ord(id, T), cards: [id] });
+  return out.sort(bySize);
 }
-function canBeat(comp, ids, T) {
-  if (comp.k === 0) return ids.some(id => ord(id, T) > comp.top);
-  return !!takeRun(pairsOf(ids, T), comp.k, comp.top);
+function canBeat(c, ids, T) {
+  if (c.m === 1) return ids.some(id => ord(id, T) > c.top);
+  return !!takeRun(tuples(ids, c.m, T), c.k, c.top);
 }
-// cards 能否凑成 ks 描述的牌型；能就返回最大部分的点位，不能返回 -1
-function cover(ids, ks, T) {
-  if (!ks.length) return 0;
-  const k = ks[0];
-  if (k === 0) return Math.max(...ids.map(id => ord(id, T)));
-  const ps = pairsOf(ids, T), have = new Set(ps.map(p => p.o));
+// 这些牌能否凑成 sh 描述的牌型；能就返回最大部分的点位，不能返回 -1
+function cover(ids, sh, T) {
+  if (!sh.length) return 0;
+  const [m, k] = sh[0];
+  if (m === 1) return Math.max(...ids.map(id => ord(id, T)));
+  const ps = tuples(ids, m, T), have = new Set(ps.map(p => p.o));
   for (const t of [...have].sort((a, b) => b - a)) {
     let ok = true; for (let i = 0; i < k; i++) if (!have.has(t - i)) ok = false;
     if (!ok) continue;
     const cs = []; for (let i = 0; i < k; i++) cs.push(...ps.find(p => p.o === t - i).cards);
-    if (cover(without(ids, cs), ks.slice(1), T) >= 0) return t;
+    if (cover(without(ids, cs), sh.slice(1), T) >= 0) return t;
   }
   return -1;
 }
-// 从手里按领出的牌型尽量跟：先拖拉机，再对子
-function matchShape(ids, ks, T) {
-  let ps = pairsOf(ids, T); const tr = []; let need = 0, n = 0;
-  for (const k of ks) {
-    need += k;
-    if (k < 2) continue;
-    const run = takeRun(ps, k);
-    if (run) { n++; tr.push(...run); ps = without(ps, run); }
+// 从手里按领出的牌型尽量跟：先拖拉机，再三张，再对子
+function matchShape(ids, sh, T) {
+  let rest = ids, tractors = 0, triples = 0, pairs = 0, need3 = 0, need2 = 0; const cards = [];
+  const use = cs => { cards.push(...cs); rest = without(rest, cs); };
+  for (const [m, k] of sh) {
+    if (m === 1) continue;
+    const run = k > 1 && takeRun(tuples(rest, m, T), k);
+    if (run) { tractors++; use(run.flatMap(p => p.cards)); }
+    else if (m === 3) need3 += k; else need2 += k;
   }
-  const more = [...ps].sort((a, b) => a.o - b.o).slice(0, Math.max(0, need - tr.length));
-  return { tractors: n, pairs: tr.length + more.length, cards: [...tr, ...more].flatMap(p => p.cards) };
+  const low = m => tuples(rest, m, T).sort((a, b) => (kinds(rest).find(c => c.includes(a.cards[0])).length - kinds(rest).find(c => c.includes(b.cards[0])).length) || a.o - b.o);
+  for (const p of low(3).slice(0, need3)) { triples++; use(p.cards); }
+  need2 += need3 - triples;
+  for (const p of low(2).slice(0, need2)) { pairs++; use(p.cards); }
+  return { tractors, triples, pairs, cards };
 }
 export function followError(hand, cards, lead, T) {
   const n = lead.cards.length;
@@ -104,9 +113,11 @@ export function followError(hand, cards, lead, T) {
   const name = lead.g === 4 ? '主牌' : SUITS[lead.g];
   if (out.length < Math.min(n, mine.length)) return `还有${name}，要先跟${name}`;
   if (mine.length <= n) return null;
-  const a = matchShape(mine, lead.ks, T), b = matchShape(out, lead.ks, T);
+  const a = matchShape(mine, lead.sh, T), b = matchShape(out, lead.sh, T);
   if (b.tractors < a.tractors) return `你有${name}拖拉机，要跟拖拉机`;
-  if (b.pairs < a.pairs) return `你有${name}对子，要跟对子`;
+  if (b.tractors > a.tractors) return null;
+  if (b.triples < a.triples) return `你有${name}三张一样的，要跟三张`;
+  if (b.triples === a.triples && b.pairs < a.pairs) return `你有${name}对子，要跟对子`;
   return null;
 }
 export function autoFollow(hand, lead, T, feed) {
@@ -115,47 +126,64 @@ export function autoFollow(hand, lead, T, feed) {
   const low = ids => [...ids].sort((a, b) => val(a) - val(b));
   const mine = hand.filter(id => grp(id, T) === lead.g);
   if (mine.length <= n) return [...mine, ...low(without(hand, mine)).slice(0, n - mine.length)];
-  const got = matchShape(mine, lead.ks, T).cards, rest = low(without(mine, got));
-  // 剩下的尽量不拆对子
-  const kinds = new Set(pairsOf(rest, T).flatMap(p => p.cards));
-  return [...got, ...[...rest.filter(x => !kinds.has(x)), ...rest.filter(x => kinds.has(x))].slice(0, n - got.length)];
+  const got = matchShape(mine, lead.sh, T).cards, rest = low(without(mine, got));
+  const multi = new Set(kinds(rest).filter(c => c.length > 1).flat()); // 剩下的尽量不拆对子
+  return [...got, ...[...rest.filter(x => !multi.has(x)), ...rest.filter(x => multi.has(x))].slice(0, n - got.length)];
 }
 
 // ---------- 牌局 ----------
+export const VERSION = 2;
 export function newGame() {
   return {
-    phase: 'lobby', seats: [null, null, null, null], set: { speed: 1000, ntCross: true },
-    levels: [2, 2], dealer: null, round: 0, note: { n: 0, text: '' }, hands: [[], [], [], []],
+    v: VERSION, phase: 'lobby', n: 4, seats: [null, null, null, null],
+    set: { speed: 1000, ntCross: true, decks: { 5: 2, 6: 3 }, friends: { 5: 2, 6: 2 } },
+    lv: [2, 2, 2, 2], dealer: null, round: 0, note: { n: 0, text: '' }, hands: [[], [], [], []],
   };
 }
 const note = (g, text) => { g.note = { n: g.note.n + 1, text }; };
 const nm = (g, s) => g.seats[s]?.name || '空位';
-const tempT = g => ({ suit: g.bid ? g.bid.suit : -1, level: g.level });
-const curT = g => g.T || tempT(g);
+const all = g => Array.from({ length: g.n }, (_, i) => i);
+const fill = (g, v) => all(g).map(() => (typeof v === 'function' ? v() : v));
+const curT = g => g.T || { suit: g.bid ? g.bid.suit : -1, level: g.level };
+export const partner = s => (s + 2) % 4;
+export const decksOf = g => (g.n === 4 ? 2 : g.set.decks[g.n]);
+// 底牌张数：总牌数减掉它，每人正好一样多
+export const kittyOf = (n, d) => ({ 4: { 2: 8 }, 5: { 2: 8, 3: 7 }, 6: { 2: 6, 3: 6 } })[n][d];
+// 是不是庄家这一边(5、6人局里只算已经亮明的朋友)
+export const onDealer = (g, s) => (g.n === 4 ? s % 2 === g.dealer % 2 : s === g.dealer || g.mates.includes(s));
+const defPts = g => all(g).filter(s => !onDealer(g, s)).reduce((t, s) => t + points(g.got[s]), 0);
 
-function shuffle(rng) {
-  const d = Array.from({ length: 108 }, (_, i) => i);
-  for (let i = 107; i > 0; i--) { const j = rng(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
-  return d;
+// 开局前改人数
+export function resize(g, n) {
+  if (g.phase !== 'lobby') return '开局以后不能改人数';
+  if (![4, 5, 6].includes(n)) return '现在支持4到6人';
+  const humans = g.seats.filter(s => s && !s.bot);
+  if (humans.length > n) return `已经坐了${humans.length}个人，先让人站起来`;
+  const seats = Array.from({ length: n }, (_, i) => g.seats[i] || null);
+  for (const p of g.seats.slice(n)) if (p && !p.bot) {
+    let i = seats.indexOf(null); if (i < 0) i = seats.findIndex(s => s.bot);
+    seats[i] = p;
+  }
+  Object.assign(g, { n, seats, lv: seats.map(() => 2), hands: seats.map(() => []) });
+  return null;
 }
 function deal(g, rng) {
-  const d = shuffle(rng);
+  const D = decksOf(g), N = D * 54, d = Array.from({ length: N }, (_, i) => i);
+  for (let i = N - 1; i > 0; i--) { const j = rng(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+  const k = kittyOf(g.n, D);
   Object.assign(g, {
-    phase: 'deal', deck: d.slice(0, 100), kitty: d.slice(100), dealt: 0, hands: [[], [], [], []],
-    level: g.dealer === null ? g.levels[0] : g.levels[g.dealer % 2],
-    bid: null, passed: [false, false, false, false], T: null, cross: null, trick: null, last: null,
-    turn: null, pts: 0, got: [], result: null, owner: g.dealer,
+    phase: 'deal', decks: D, nk: k, deck: d.slice(0, N - k), kitty: d.slice(N - k), dealt: 0, hands: fill(g, () => []),
+    level: g.dealer === null ? 2 : g.lv[g.dealer], bid: null, passed: fill(g, false), T: null, cross: null, trick: null, last: null,
+    turn: null, got: fill(g, () => []), result: null, owner: g.dealer, friends: [], mates: [],
   });
 }
+// 强弱：张数越多越大；同样张数，级牌 < 小王 < 大王。王至少要一对
 export function bidOptions(g, seat) {
   if (g.phase !== 'deal' && g.phase !== 'bid') return [];
   const by = k => g.hands[seat].filter(id => id % 54 === k), cur = g.bid, out = [];
-  for (let s = 0; s < 4; s++) {
-    const c = by(s * 13 + g.level - 2);
-    for (let n = 1; n <= c.length; n++) out.push({ st: n, suit: s, cards: c.slice(0, n) });
-  }
-  if (by(52).length === 2) out.push({ st: 3, suit: -1, cards: by(52) });
-  if (by(53).length === 2) out.push({ st: 4, suit: -1, cards: by(53) });
+  const add = (c, suit, from, plus) => { for (let n = from; n <= c.length; n++) out.push({ st: n * 10 + plus, n, suit, cards: c.slice(0, n) }); };
+  for (let s = 0; s < 4; s++) add(by(s * 13 + g.level - 2), s, 1, 0);
+  add(by(52), -1, 2, 3); add(by(53), -1, 2, 6);
   return out.filter(o => !cur || (o.st > cur.st && (cur.seat !== seat || cur.suit === o.suit)));
 }
 function finishBid(g, rng) {
@@ -172,28 +200,21 @@ export function canCross(g, s) {
   return g.phase === 'cross' && !g.cross.done[s] && !g.cross.team[s % 2] &&
     (g.T.suit >= 0 || g.set.ntCross) && trumpsOf(g, s).length <= 5;
 }
-function checkCross(g) {
-  if (g.cross.done.every(Boolean) && g.cross.ret.every(x => x === null)) {
-    g.phase = 'play'; g.turn = g.dealer; g.trick = null;
-  }
-}
+function startPlay(g) { g.phase = 'play'; g.turn = g.dealer; g.trick = null; }
+function checkCross(g) { if (g.cross.done.every(Boolean) && g.cross.ret.every(x => x === null)) startPlay(g); }
+export const friendText = f => `第${f.nth}个出${SUITS[f.s]}${RN(f.r)}`;
+
 function finishRound(g) {
-  const L = g.last, w = L.win, def = 1 - g.dealer % 2;
-  let base = 0, mult = 0;
-  if (w % 2 === def) {
-    base = points(g.kitty);
-    mult = 2 * Math.max(1, L.ks[0] * 2);
-    g.pts += base * mult;
-  }
-  const p = g.pts, lv = g.levels; let up, side;
-  if (p >= 80) { side = def; up = Math.min(3, Math.floor((p - 80) / 40)); }
-  else { side = 1 - def; up = p === 0 ? 3 : p < 40 ? 2 : 1; }
-  const before = [...lv];
-  const over = side !== def && lv[side] === 14;
-  if (!over) lv[side] = Math.min(14, lv[side] + up);
-  const old = g.dealer;
-  g.dealer = side === def ? next(g.dealer) : partner(g.dealer);
-  g.result = { pts: p, side, up: lv[side] - before[side], flip: side === def, before, base, mult, dealer: old, over };
+  const L = g.last, line = 40 * g.decks, step = 20 * g.decks;
+  let p = defPts(g), base = 0, mult = 0;
+  if (!onDealer(g, L.win)) { base = points(g.kitty); mult = 2 * L.sh[0][0] * L.sh[0][1]; p += base * mult; }
+  const flip = p >= line, up = flip ? Math.min(3, Math.floor((p - line) / step)) : p === 0 ? 3 : p < line / 2 ? 2 : 1;
+  const win = all(g).filter(s => onDealer(g, s) !== flip), over = !flip && g.lv[g.dealer] === 14, old = g.dealer;
+  const before = [...g.lv];
+  if (!over) for (const s of win) g.lv[s] = Math.min(14, g.lv[s] + up);
+  // 下一局庄家：赢的一边里，从上一个庄家往下数第一个人
+  for (let i = 1; i <= g.n; i++) { const s = (old + i) % g.n; if (win.includes(s) && (s !== old || i === g.n)) { g.nextDealer = s; break; } }
+  g.result = { pts: p, line, win, up, flip, base, mult, dealer: old, next: g.nextDealer, over, before, after: [...g.lv], mates: [...g.mates], friends: g.friends };
   g.phase = over ? 'over' : 'end';
 }
 
@@ -205,13 +226,13 @@ export function act(g, seat, m, rng) {
   switch (m.t) {
     case 'start':
       if (g.phase !== 'lobby') return '已经开始了';
-      if (g.seats.some(s => !s)) return '还没坐满四个人';
-      g.levels = [2, 2]; g.dealer = null; g.round = 1; deal(g, rng); return null;
+      if (g.seats.some(s => !s)) return '还没坐满';
+      g.lv = fill(g, 2); g.dealer = null; g.round = 1; deal(g, rng); return null;
     case 'bid': {
       const o = bidOptions(g, seat).find(o => o.st === m.st && o.suit === m.suit);
       if (!o) return '现在不能这样亮';
       const verb = g.bid ? (g.bid.seat === seat ? '加固' : '反主') : '亮主';
-      g.bid = { ...o, seat }; g.passed = [false, false, false, false]; g.passed[seat] = true;
+      g.bid = { ...o, seat }; g.passed = all(g).map(s => s === seat);
       note(g, `${nm(g, seat)} ${verb}：${o.suit < 0 ? '无主' : SUITS[o.suit]}`); return null;
     }
     case 'pass':
@@ -219,11 +240,24 @@ export function act(g, seat, m, rng) {
       g.passed[seat] = true; if (g.passed.every(Boolean)) finishBid(g, rng); return null;
     case 'bury':
       if (g.phase !== 'bury' || seat !== g.dealer) return '现在不是你扣底';
-      if ((e = need(8))) return e;
+      if ((e = need(g.nk))) return e;
       g.hands[seat] = without(hand, cards); g.kitty = [...cards];
+      if (g.n > 4) { g.phase = 'call'; return null; }
       g.phase = 'cross';
-      g.cross = { done: [false, false, false, false], team: [false, false], ret: [null, null, null, null], got: {} };
+      g.cross = { done: fill(g, false), team: [false, false], ret: fill(g, null), got: {} };
       return null;
+    case 'call': { // 找朋友
+      if (g.phase !== 'call' || seat !== g.dealer) return '现在不是你找朋友';
+      const want = g.set.friends[g.n], fs = Array.isArray(m.friends) ? m.friends : [];
+      if (fs.length !== want) return `要指定 ${want} 张牌`;
+      for (const f of fs) {
+        if (!f || ![0, 1, 2, 3].includes(f.s) || !Number.isInteger(f.r) || f.r < 2 || f.r > 14 || !Number.isInteger(f.nth) || f.nth < 1 || f.nth > g.decks) return '朋友牌不对';
+        if (f.s === g.T.suit || f.r === g.T.level) return '朋友牌不能是主牌';
+      }
+      if (new Set(fs.map(f => [f.s, f.r, f.nth].join())).size !== want) return '两个条件不能一样';
+      g.friends = fs.map(f => ({ s: f.s, r: f.r, nth: f.nth, seen: 0, seat: null }));
+      note(g, '找朋友：' + g.friends.map(friendText).join('，')); startPlay(g); return null;
+    }
     case 'nocross':
       if (g.phase !== 'cross' || g.cross.done[seat]) return '现在不用确认';
       g.cross.done[seat] = true; checkCross(g); return null;
@@ -255,15 +289,26 @@ export function act(g, seat, m, rng) {
     }
     case 'nextRound':
       if (g.phase !== 'end') return '这一局还没结束';
-      g.round++; deal(g, rng); return null;
+      g.round++; g.dealer = g.nextDealer; deal(g, rng); return null;
     case 'again':
       if (g.phase === 'lobby') return null;
-      Object.assign(g, { phase: 'lobby', dealer: null, levels: [2, 2], round: 0, hands: [[], [], [], []], bid: null, T: null, trick: null, last: null, result: null });
+      Object.assign(g, { phase: 'lobby', dealer: null, lv: fill(g, 2), round: 0, hands: fill(g, () => []), bid: null, T: null, trick: null, last: null, result: null, cross: null, friends: [], mates: [] });
       return null;
   }
   return '不认识的操作';
 }
 
+function checkFriends(g, seat, cards) {
+  for (const f of g.friends) {
+    if (f.seat !== null) continue;
+    f.seen += cards.filter(id => id % 54 === f.s * 13 + f.r - 2).length;
+    if (f.seen < f.nth) continue;
+    f.seat = seat;
+    if (seat === g.dealer) note(g, `${friendText(f)}的是庄家自己，少一个朋友`);
+    else if (g.mates.includes(seat)) note(g, `又是 ${nm(g, seat)}，庄家只有这一个朋友`);
+    else { g.mates.push(seat); note(g, `${nm(g, seat)} 是庄家的朋友！`); }
+  }
+}
 function play(g, seat, cards) {
   if (g.phase !== 'play') return '现在不能出牌';
   if (g.turn !== seat) return '还没轮到你';
@@ -275,40 +320,48 @@ function play(g, seat, cards) {
     if (cards.some(c => grp(c, T) !== gr)) return '领出的牌必须是同一门花色';
     let comps = decompose(cards, T);
     if (comps.length > 1) { // 甩牌：每一部分都得是全场最大
-      const bad = comps.filter(c => [0, 1, 2, 3].some(o => o !== seat && canBeat(c, g.hands[o].filter(id => grp(id, T) === gr), T)));
+      const bad = comps.filter(c => all(g).some(o => o !== seat && canBeat(c, g.hands[o].filter(id => grp(id, T) === gr), T)));
       if (bad.length) {
-        const c = bad.sort((a, b) => a.k - b.k || a.top - b.top)[0];
+        const c = bad.sort((a, b) => a.m * a.k - b.m * b.k || a.top - b.top)[0];
         cards = c.cards; comps = [c];
         note(g, `${nm(g, seat)} 甩牌失败，只能出最小的`);
       }
     }
-    g.trick = { seat, g: gr, cards, ks: comps.map(c => c.k), plays: [], win: seat, wg: gr, wt: comps[0].top };
+    g.trick = { seat, g: gr, cards, sh: comps.map(c => [c.m, c.k]), plays: [], win: seat, wg: gr, wt: comps[0].top };
   } else {
     const L = g.trick, err = followError(hand, cards, L, T);
     if (err) return err;
     const pg = grp(cards[0], T);
-    if (cards.every(c => grp(c, T) === pg) && (pg === L.g ? L.ks.length === 1 : pg === 4)) {
-      const top = cover(cards, L.ks, T);
+    if (cards.every(c => grp(c, T) === pg) && (pg === L.g ? L.sh.length === 1 : pg === 4)) {
+      const top = cover(cards, L.sh, T);
       if (top >= 0 && ((pg === 4 && L.wg !== 4) || (pg === L.wg && top > L.wt))) Object.assign(L, { win: seat, wg: pg, wt: top });
     }
   }
   g.trick.plays.push({ seat, cards: sortHand(cards, T) });
   g.hands[seat] = without(hand, cards);
-  if (g.trick.plays.length === 4) {
+  checkFriends(g, seat, cards);
+  if (g.trick.plays.length === g.n) {
     g.phase = 'trick'; g.turn = null;
-    const all = g.trick.plays.flatMap(p => p.cards);
-    g.trick.pts = points(all);
-    if (g.trick.win % 2 !== g.dealer % 2) { g.pts += g.trick.pts; g.got.push(...all.filter(id => points([id]))); }
-  } else g.turn = next(seat);
+    const cs = g.trick.plays.flatMap(p => p.cards);
+    g.trick.pts = points(cs); g.got[g.trick.win].push(...cs.filter(id => points([id])));
+  } else g.turn = (seat + 1) % g.n;
   return null;
 }
 
 // ---------- 发牌节拍和电脑玩家 ----------
 function botMove(g, s) {
   const T = g.T, hand = g.hands[s];
-  const cheap = ids => [...ids].sort((a, b) => (grp(a, T) === 4 ? 50 : 0) + ord(a, T) + points([a]) * 2 - ((grp(b, T) === 4 ? 50 : 0) + ord(b, T) + points([b]) * 2));
+  const cost = a => (grp(a, T) === 4 ? 50 : 0) + ord(a, T) + points([a]) * 2, cheap = ids => [...ids].sort((a, b) => cost(a) - cost(b));
   if (g.phase === 'bid') return g.passed[s] ? null : { t: 'pass' };
-  if (g.phase === 'bury') return s === g.dealer ? { t: 'bury', cards: cheap(hand).slice(0, 8) } : null;
+  if (g.phase === 'bury') return s === g.dealer ? { t: 'bury', cards: cheap(hand).slice(0, g.nk) } : null;
+  if (g.phase === 'call') {
+    if (s !== g.dealer) return null;
+    const r = T.level === 14 ? 13 : 14, own = x => hand.filter(id => id % 54 === x * 13 + r - 2).length;
+    const list = [0, 1, 2, 3].filter(x => x !== T.suit).flatMap(x => Array.from({ length: g.decks - own(x) }, (_, i) => ({ s: x, r, nth: own(x) + 1 + i })));
+    list.sort((a, b) => a.nth - b.nth);
+    for (const x of [0, 1, 2, 3]) if (x !== T.suit) list.push({ s: x, r: T.level === 13 ? 12 : 13 - (T.level === 14 ? 1 : 0), nth: 1 });
+    return { t: 'call', friends: list.slice(0, g.set.friends[g.n]) };
+  }
   if (g.phase === 'cross') {
     if (g.cross.ret[s] !== null) return { t: 'giveback', cards: cheap(hand).slice(0, 5) };
     if (g.cross.done[s]) return null;
@@ -318,19 +371,18 @@ function botMove(g, s) {
   }
   if (g.phase !== 'play' || g.turn !== s) return null;
   if (!g.trick) {
-    const side = hand.filter(id => grp(id, T) !== 4);
-    const comps = [0, 1, 2, 3].flatMap(x => decompose(side.filter(id => grp(id, T) === x), T));
-    const pick = comps.find(c => c.k >= 2) || comps.find(c => c.k === 0 && c.top === 11) || comps.filter(c => c.k === 1).sort((a, b) => b.top - a.top)[0];
+    const side = hand.filter(id => grp(id, T) !== 4), comps = [];
+    for (let x = 0; x < 4; x++) { const c = side.filter(id => grp(id, T) === x); if (c.length) comps.push(...decompose(c, T)); }
+    const pick = comps.find(c => c.k >= 2) || comps.find(c => c.m === 1 && c.top === 11) || comps.filter(c => c.m > 1).sort((a, b) => b.top - a.top)[0];
     return { t: 'play', cards: pick ? pick.cards : [cheap(side.length ? side : hand)[0]] };
   }
-  const L = g.trick, mate = L.win === partner(s);
-  if (!mate && L.ks.length === 1) { // 能赢就用最小的赢
+  const L = g.trick, mate = L.win !== s && onDealer(g, L.win) === onDealer(g, s) && (g.n === 4 || g.mates.length > 0);
+  if (!mate && L.sh.length === 1) { // 能赢就用最小的赢
     const own = hand.filter(id => grp(id, T) === L.g), gr = own.length ? L.g : 4;
     const pool = own.length ? own : hand.filter(id => grp(id, T) === 4), min = L.wg === gr ? L.wt : -1;
     if (gr === L.wg || L.wg !== 4) {
-      const k = L.ks[0];
-      const c = k === 0 ? [...pool].sort((a, b) => ord(a, T) - ord(b, T)).filter(id => ord(id, T) > min).slice(0, 1)
-        : (takeRun(pairsOf(pool, T), k, min) || []).flatMap(p => p.cards);
+      const [m, k] = L.sh[0];
+      const c = (takeRun(tuples(pool, m, T), k, min) || []).flatMap(p => p.cards);
       if (c.length && !followError(hand, c, L, T)) return { t: 'play', cards: c };
     }
   }
@@ -339,20 +391,21 @@ function botMove(g, s) {
 // 需要服务器自己推进时返回等待毫秒数，否则 null
 export function waitTime(g) {
   if (g.phase === 'deal') return g.set.speed;
-  for (let s = 0; s < 4; s++) if (g.seats[s]?.bot && g.phase !== 'lobby' && botMove(g, s)) return 1200;
+  if (g.phase === 'lobby') return null;
+  for (const s of all(g)) if (g.seats[s]?.bot && botMove(g, s)) return 1200;
   return null;
 }
 export function tick(g, rng) {
   if (g.phase === 'deal') {
-    for (let s = 0; s < 4; s++) g.hands[s].push(g.deck[g.dealt++]);
-    for (let s = 0; s < 4; s++) if (g.seats[s]?.bot && !g.bid) {
+    for (const s of all(g)) g.hands[s].push(g.deck[g.dealt++]);
+    for (const s of all(g)) if (g.seats[s]?.bot && !g.bid) {
       const o = bidOptions(g, s).find(o => o.suit >= 0 && g.hands[s].filter(id => card(id).s === o.suit).length >= 4);
       if (o) act(g, s, { t: 'bid', st: o.st, suit: o.suit }, rng);
     }
-    if (g.dealt >= 100) { g.phase = 'bid'; g.passed = [0, 1, 2, 3].map(s => g.bid?.seat === s); }
+    if (g.dealt >= g.deck.length) { g.phase = 'bid'; g.passed = all(g).map(s => g.bid?.seat === s); }
     return;
   }
-  for (let s = 0; s < 4; s++) if (g.seats[s]?.bot) {
+  for (const s of all(g)) if (g.seats[s]?.bot) {
     const m = botMove(g, s);
     if (m) { act(g, s, m, rng); return; }
   }
@@ -361,13 +414,15 @@ export function tick(g, rng) {
 // ---------- 每个人各自能看到的内容 ----------
 export function view(g, seat, online) {
   const v = {
-    phase: g.phase, me: seat, set: g.set, levels: g.levels, dealer: g.dealer, round: g.round, note: g.note,
-    seats: g.seats.map((s, i) => s && { name: s.name, bot: !!s.bot, on: !!s.bot || online[i], n: g.hands[i].length }),
+    phase: g.phase, n: g.n, me: seat, set: g.set, lv: g.lv, dealer: g.dealer, round: g.round, note: g.note,
+    seats: g.seats.map((s, i) => s && { name: s.name, bot: !!s.bot, on: !!s.bot || !!online[i], n: g.hands[i].length }),
   };
   if (g.phase === 'lobby') return v;
+  const showTeam = g.dealer !== null && g.T;
   Object.assign(v, {
-    level: g.level, T: g.T, bid: g.bid, pts: g.pts, got: g.got, turn: g.turn, trick: g.trick, last: g.last, result: g.result,
-    passed: g.passed, nTrump: null,
+    level: g.level, decks: g.decks, nk: g.nk, T: g.T, bid: g.bid, pts: showTeam ? defPts(g) : 0, line: 40 * g.decks,
+    got: showTeam ? all(g).filter(s => !onDealer(g, s)).flatMap(s => g.got[s]) : [], each: g.got.map(points),
+    turn: g.turn, trick: g.trick, last: g.last, result: g.result, passed: g.passed, friends: g.friends, mates: g.mates,
   });
   if (g.phase === 'cross') { // 不公开谁够条件过河，只公开还差几个人确认
     v.crossLeft = g.cross.done.filter(x => !x).length;
@@ -377,9 +432,9 @@ export function view(g, seat, online) {
   if (seat >= 0) {
     const T = curT(g);
     v.hand = sortHand(g.hands[seat], T); v.groups = v.hand.map(id => grp(id, T));
-    v.bids = bidOptions(g, seat).map(({ st, suit }) => ({ st, suit }));
+    v.bids = bidOptions(g, seat).map(({ st, suit, n }) => ({ st, suit, n }));
     if (g.T) v.nTrump = trumpsOf(g, seat).length;
-    if (g.T && seat === (g.result ? g.result.dealer : g.dealer) && g.phase !== 'bury') v.kitty = g.kitty;
+    if (g.T && seat === g.dealer && g.phase !== 'bury') v.kitty = g.kitty;
     if (g.phase === 'bury' && seat === g.dealer) v.fresh = g.kitty;
     if (g.cross && g.phase === 'cross') {
       Object.assign(v, { canCross: canCross(g, seat), crossDone: g.cross.done[seat], mustReturn: g.cross.ret[seat] !== null, fresh: g.cross.got[seat], trumps: trumpsOf(g, seat) });
